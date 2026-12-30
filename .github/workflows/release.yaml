@@ -52,15 +52,17 @@ jobs:
     name: Digest
     needs:
       - version
-    runs-on: ubuntu-latest
     outputs:
       version: ${{ needs.version.outputs.version }}
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        platform:
-          - linux/amd64
-          - linux/arm64
+        include:
+          - platform: linux/amd64
+            os: ubuntu-latest
+          - platform: linux/arm64
+            os: ubuntu-24.04-arm
     steps:
       - name: Prepare
         run: |
@@ -81,9 +83,6 @@ jobs:
             org.opencontainers.image.description=Expose SNMP sensors to MQTT
           tags: |
             type=semver,pattern={{version}},value=${{ needs.version.outputs.version }}
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4

@@ -1,9 +1,9 @@
-import { IClientOptions, connectAsync, AsyncMqttClient } from "async-mqtt"
-import { MQTTConfig, SensorConfig, TargetConfig } from "./types"
-import { readFileSync } from "fs"
-import { slugify } from "./util"
-import { Logger } from "./log"
+import { AsyncMqttClient, connectAsync, IClientOptions } from "async-mqtt"
 import { EventEmitter } from "events"
+import { readFileSync } from "fs"
+import { Logger } from "./log"
+import { MQTTConfig, SensorConfig, SwitchConfig, TargetConfig } from "./types"
+import { slugify } from "./util"
 
 const OFFLINE = "offline"
 const ONLINE = "online"
@@ -31,7 +31,7 @@ const connect = (config: MQTTConfig) => {
     rejectUnauthorized: config.reject_unauthorized,
   }
 
-  let logConfig = Object.assign({}, config)
+  const logConfig = Object.assign({}, config)
   if (config.username) {
     logConfig.username = "[hidden]"
   }
@@ -72,8 +72,9 @@ export const createClient = async (
   version: string,
 ) => {
   const emitter = new EventEmitter()
+  const subscriptions = new Map<string, (payload: string) => void>()
 
-  let client: AsyncMqttClient = await connect(config)
+  const client: AsyncMqttClient = await connect(config)
 
   const publish = (
     topic: string,
@@ -98,9 +99,31 @@ export const createClient = async (
     })
   }
 
+  const subscribe = async (topic: string, cb: (payload: string) => void) => {
+    subscriptions.set(topic, cb)
+
+    if (client.connected) {
+      log.debug(`Subscribing to ${topic} (QOS: ${config.qos})`)
+      await client.subscribe(topic, { qos: config.qos })
+    }
+  }
+
+  client.on("message", (topic: string, message: Buffer) => {
+    const handler = subscriptions.get(topic)
+    if (handler) {
+      handler(message.toString())
+    }
+  })
+
   const onConnect = async () => {
     await publish(`${config.base_topic}/${STATUS_TOPIC}`, ONLINE)
     await publish(`${config.base_topic}/${CONFIG_TOPIC}`, { version })
+
+    for (const topic of subscriptions.keys()) {
+      log.debug(`Subscribing to ${topic} (QOS: ${config.qos})`)
+      await client.subscribe(topic, { qos: config.qos })
+    }
+
     emitter.emit("connect")
   }
 
@@ -112,12 +135,22 @@ export const createClient = async (
 
   await onConnect()
 
+  const getTargetTopic = (target: TargetConfig) =>
+    `${config.base_topic}/${config.host_name_as_target && target.name ? slugify(target.name) : target.host}`
+
   return {
     publish,
+    subscribe,
     sensorStatusTopic: (sensor: SensorConfig, target: TargetConfig) =>
-      `${config.base_topic}/${config.host_name_as_target && target.name ? slugify(target.name) : target.host}/${slugify(sensor.name)}/status`,
+      `${getTargetTopic(target)}/${slugify(sensor.name)}/status`,
     sensorValueTopic: (sensor: SensorConfig, target: TargetConfig) =>
-      `${config.base_topic}/${config.host_name_as_target && target.name ? slugify(target.name) : target.host}/${slugify(sensor.name)}/value`,
+      `${getTargetTopic(target)}/${slugify(sensor.name)}/value`,
+    switchStatusTopic: (sw: SwitchConfig, target: TargetConfig) =>
+      `${getTargetTopic(target)}/${slugify(sw.name)}/status`,
+    switchValueTopic: (sw: SwitchConfig, target: TargetConfig) =>
+      `${getTargetTopic(target)}/${slugify(sw.name)}/value`,
+    switchCommandTopic: (sw: SwitchConfig, target: TargetConfig) =>
+      `${getTargetTopic(target)}/${slugify(sw.name)}/set`,
     STATUS_TOPIC: `${config.base_topic}/${STATUS_TOPIC}`,
     ONLINE,
     OFFLINE,

@@ -1,10 +1,10 @@
+import { readFileSync } from "fs"
+import { loadConfig } from "./config"
+import { createHomeAssistantTopics } from "./home_assistant"
 import { createLogger } from "./log"
 import { createClient } from "./mqtt"
 import { Target } from "./snmp"
-import { loadConfig } from "./config"
 import { TargetConfig } from "./types"
-import { createHomeAssistantTopics } from "./home_assistant"
-import { readFileSync } from "fs"
 
 const config = loadConfig()
 const log = createLogger(config.log)
@@ -27,14 +27,15 @@ const log = createLogger(config.log)
     )
   }
 
-  const publishSensors = async (
-    values: Array<string | number | bigint | Error>,
+  const publishResponses = async (
+    sensorValues: Array<string | number | bigint | Error>,
+    switchValues: Array<string | number | bigint | Error>,
     target: TargetConfig,
   ) => {
     const promises: Array<Promise<any>> = []
 
-    for (const i in values) {
-      const value = values[i]
+    for (const i in sensorValues) {
+      const value = sensorValues[i]
       const sensor = target.sensors[i]
 
       if (value instanceof Error) {
@@ -61,6 +62,30 @@ const log = createLogger(config.log)
       }
     }
 
+    for (const i in switchValues) {
+      const value = switchValues[i]
+      const sw = target.switches[i]
+
+      if (value instanceof Error) {
+        log.warning(
+          `Error ${value.message} fetching switch ${JSON.stringify(
+            sw,
+          )} from ${target.host}`,
+        )
+
+        promises.push(
+          mqtt.publish(mqtt.switchStatusTopic(sw, target), mqtt.OFFLINE),
+        )
+      } else {
+        log.info(`[${target.host}] ${sw.name}: ${value}`)
+
+        promises.push(
+          mqtt.publish(mqtt.switchValueTopic(sw, target), value),
+          mqtt.publish(mqtt.switchStatusTopic(sw, target), mqtt.ONLINE),
+        )
+      }
+    }
+
     await Promise.all(promises)
   }
 
@@ -68,7 +93,24 @@ const log = createLogger(config.log)
 
   for (const target of config.targets) {
     const client = new Target(target, log)
-    client.on("response", publishSensors)
+    client.on("response", publishResponses)
+
+    for (const sw of target.switches) {
+      await mqtt.subscribe(
+        mqtt.switchCommandTopic(sw, target),
+        async (payload) => {
+          try {
+            log.info(`[${target.host}] Setting switch ${sw.name} to ${payload}`)
+            await client.set(sw, payload)
+          } catch (err) {
+            log.error(
+              `Error setting switch ${sw.name} on ${target.host}: ${err}`,
+            )
+          }
+        },
+      )
+    }
+
     client.connect()
 
     clients.push(client)

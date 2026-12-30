@@ -1,5 +1,5 @@
-import slugifyFn from "slugify"
 import { createHash } from "crypto"
+import slugifyFn from "slugify"
 
 export function slugify(str: string) {
   return slugifyFn(
