@@ -1,10 +1,10 @@
+import { readFileSync } from "fs"
+import { loadConfig } from "./config"
+import { createHomeAssistantTopics } from "./home_assistant"
 import { createLogger } from "./log"
 import { createClient } from "./mqtt"
 import { Target } from "./snmp"
-import { loadConfig } from "./config"
 import { TargetConfig } from "./types"
-import { createHomeAssistantTopics } from "./home_assistant"
-import { readFileSync } from "fs"
 
 const config = loadConfig()
 const log = createLogger(config.log)
