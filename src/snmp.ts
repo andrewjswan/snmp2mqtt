@@ -197,7 +197,7 @@ export class Target extends EventEmitter {
     return value
   }
 
-  public set(sw: SwitchConfig, rawValue: string): Promise<void> {
+  public async set(sw: SwitchConfig, rawValue: string): Promise<void> {
     const targetOid = sw.set_oid ?? sw.oid
     const objectType = this.resolveObjectType(sw.value_type)
     const parsedValue = this.formatSetValue(sw.value_type, rawValue)
