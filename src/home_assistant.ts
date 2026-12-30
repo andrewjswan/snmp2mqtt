@@ -1,6 +1,6 @@
 import { Client } from "./mqtt"
 import { TargetConfig } from "./types"
-import { md5, slugify, sanitize } from "./util"
+import { md5, sanitize, slugify } from "./util"
 
 export const createHomeAssistantTopics = async (
   mqtt: Client,
@@ -50,8 +50,7 @@ export const createHomeAssistantTopics = async (
       }
 
       if (sensor.availability_mode) {
-        if (sensor.availability_mode !== "online")
-        {
+        if (sensor.availability_mode !== "online") {
           discovery.availability = [
             {
               topic: mqtt.STATUS_TOPIC,
