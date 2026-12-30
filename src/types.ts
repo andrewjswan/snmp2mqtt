@@ -22,11 +22,13 @@ export interface TargetConfig {
   host: string
   mac?: string
   sensors: SensorConfig[]
+  switches: SwitchConfig[]
   name?: string
   device_manufacturer?: string
   device_model?: string
   suggested_area?: string
   community?: string
+  write_community?: string
   version?: VersionConfig
   port?: number
   scan_interval?: number
@@ -39,6 +41,15 @@ export interface TargetConfig {
 
 export type VersionConfig = "1" | 1 | "2c" | 3 | "3"
 
+export type SnmpValueType =
+  | "Integer"
+  | "OctetString"
+  | "Gauge32"
+  | "Counter32"
+  | "Timeticks"
+  | "IpAddress"
+  | "OID"
+
 export interface SensorConfig {
   oid: string
   name: string
@@ -50,6 +61,24 @@ export interface SensorConfig {
   entity_category?: string
   icon?: string
   binary_sensor?: boolean
+  availability_mode?: "all" | "any" | "latest" | "online"
+}
+
+export interface SwitchConfig {
+  oid: string
+  set_oid?: string
+  name: string
+  value_type: SnmpValueType
+  payload_on?: string
+  payload_off?: string
+  state_on?: string
+  state_off?: string
+  command_template?: string
+  transform?: string
+  template?: string
+  device_class?: string
+  entity_category?: string
+  icon?: string
   availability_mode?: "all" | "any" | "latest" | "online"
 }
 
