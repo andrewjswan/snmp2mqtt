@@ -1,5 +1,7 @@
+import { toBigIntBE } from "bigint-buffer"
+import { EventEmitter } from "events"
 import * as snmp from "net-snmp"
-
+import { Logger } from "./log"
 import {
   SensorConfig,
   SnmpValueType,
@@ -7,9 +9,6 @@ import {
   TargetConfig,
   VersionConfig,
 } from "./types"
-import { EventEmitter } from "events"
-import { Logger } from "./log"
-import { toBigIntBE } from "bigint-buffer"
 
 const versionToNetSnmp = (version?: VersionConfig) => {
   switch (version) {
