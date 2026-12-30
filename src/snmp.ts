@@ -190,6 +190,10 @@ export class Target extends EventEmitter {
         break
     }
 
+    if (Buffer.isBuffer(value)) {
+      value = value.toString()
+    }
+
     if (item.transform) {
       value = eval(item.transform)
     }
