@@ -84,6 +84,64 @@ export const createHomeAssistantTopics = async (
 
       promises.push(mqtt.publish(topic, discovery))
     }
+
+    for (const sw of target.switches) {
+      const switchName = slugify(sw.name)
+      const topic = `${prefix}/switch/snmp2mqtt/${target.name ? sanitize(target.name) : sanitize(target.host)}_${switchName}/config`
+
+      const discovery: any = {
+        device,
+        origin,
+        name: sw.name,
+        unique_id: `snmp2mqtt.${md5(`${target.host}-switch-${sw.oid}`)}`,
+        state_topic: mqtt.switchValueTopic(sw, target),
+        command_topic: mqtt.switchCommandTopic(sw, target),
+        qos: mqtt.qos,
+      }
+
+      if (sw.availability_mode) {
+        if (sw.availability_mode !== "online") {
+          discovery.availability = [
+            {
+              topic: mqtt.STATUS_TOPIC,
+            },
+            {
+              topic: mqtt.switchStatusTopic(sw, target),
+            },
+          ]
+          discovery.availability_mode = sw.availability_mode
+        }
+      }
+      if (sw.payload_on !== undefined) {
+        discovery.payload_on = sw.payload_on
+      }
+      if (sw.payload_off !== undefined) {
+        discovery.payload_off = sw.payload_off
+      }
+      if (sw.state_on !== undefined) {
+        discovery.state_on = sw.state_on
+      }
+      if (sw.state_off !== undefined) {
+        discovery.state_off = sw.state_off
+      }
+      if (sw.command_template) {
+        discovery.command_template = sw.command_template
+      }
+      if (sw.template) {
+        discovery.value_template = sw.template
+      }
+      if (sw.device_class) {
+        discovery.device_class = sw.device_class
+      }
+      if (sw.entity_category) {
+        discovery.entity_category = sw.entity_category
+      }
+      if (sw.icon) {
+        discovery.icon = sw.icon
+      }
+
+      promises.push(mqtt.publish(topic, discovery))
+    }
   }
 
   await Promise.all(promises)
