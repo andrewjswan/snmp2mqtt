@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!!dist", "!!node_modules", "!!node_modules_dev"]
+    "includes": ["src/**", "!!dist", "!!node_modules", "!!node_modules_dev"]
   },
   "formatter": {
     "enabled": true,
