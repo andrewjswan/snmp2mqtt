@@ -96,7 +96,8 @@ const log = createLogger(config.log)
     client.on("response", publishResponses)
 
     for (const sw of target.switches) {
-      await mqtt.subscribe(mqtt.switchCommandTopic(sw, target), async (payload) => {
+      await mqtt.subscribe(mqtt.switchCommandTopic(sw, target),
+      async (payload) => {
         try {
           log.info(
             `[${target.host}] Setting switch ${sw.name} to ${payload}`,
