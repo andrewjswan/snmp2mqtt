@@ -5,7 +5,7 @@ export const schema = {
   definitions: {
     target: {
       type: "object",
-      required: ["host", "sensors"],
+      required: ["host"],
       properties: {
         host: {
           type: "string",
@@ -29,6 +29,9 @@ export const schema = {
           type: "number",
         },
         community: {
+          type: "string",
+        },
+        write_community: {
           type: "string",
         },
         version: {
@@ -58,6 +61,11 @@ export const schema = {
           type: "array",
           default: [],
           items: { $ref: "#/definitions/sensor" },
+        },
+        switches: {
+          type: "array",
+          default: [],
+          items: { $ref: "#/definitions/switch" },
         },
         user: {
           type: "string",
@@ -102,6 +110,70 @@ export const schema = {
         },
         binary_sensor: {
           type: "boolean",
+        },
+        availability_mode: {
+          type: "string",
+          enum: ["all", "any", "latest", "online"],
+          default: "all",
+        },
+      },
+      additionalProperties: false,
+    },
+    switch: {
+      type: "object",
+      required: ["oid", "name"],
+      properties: {
+        oid: {
+          type: "string",
+        },
+        set_oid: {
+          type: "string",
+        },
+        name: {
+          type: "string",
+        },
+        value_type: {
+          type: "string",
+          enum: [
+            "Integer",
+            "OctetString",
+            "Gauge32",
+            "Counter32",
+            "Timeticks",
+            "IpAddress",
+            "OID",
+          ],
+          default: "Integer",
+        },
+        payload_on: {
+          type: "string",
+        },
+        payload_off: {
+          type: "string",
+        },
+        state_on: {
+          type: "string",
+        },
+        state_off: {
+          type: "string",
+        },
+        command_template: {
+          type: "string",
+        },
+        transform: {
+          type: "string",
+        },
+        template: {
+          type: "string",
+        },
+        device_class: {
+          type: "string",
+        },
+        entity_category: {
+          type: "string",
+        },
+        icon: {
+          type: "string",
         },
         availability_mode: {
           type: "string",
