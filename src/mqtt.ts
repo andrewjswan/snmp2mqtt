@@ -31,7 +31,7 @@ const connect = (config: MQTTConfig) => {
     rejectUnauthorized: config.reject_unauthorized,
   }
 
-  let logConfig = Object.assign({}, config)
+  const logConfig = Object.assign({}, config)
   if (config.username) {
     logConfig.username = "[hidden]"
   }
@@ -74,7 +74,7 @@ export const createClient = async (
   const emitter = new EventEmitter()
   const subscriptions = new Map<string, (payload: string) => void>()
 
-  let client: AsyncMqttClient = await connect(config)
+  const client: AsyncMqttClient = await connect(config)
 
   const publish = (
     topic: string,
