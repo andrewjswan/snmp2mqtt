@@ -52,8 +52,6 @@ targets:
     suggested_area: Bedroom  # Optional: set the area in Home Assistant
     auth_key: password  # Optional: set the auth password for SNMPv3
     auth_protocol: sha  # Optional: set the auth protocol for SNMPv3, one of sha or md5
-    community: public  # Optional: SNMP community for reading (default: public)
-    write_community: private  # Optional: SNMP community for writing switches in v1/v2c (default: community)
     priv_key: password  # Optional: set the privilege password for SNMPv3
     priv_protocol: des  # Optional: set the privilege protocol for SNMPv3, one of des, aes, aes256b or aes256r
     version: "3"  # Optional: 1, 2c or 3 (default: 1)
@@ -69,6 +67,24 @@ targets:
         entity_category: diagnostic  # Optional: set the Home Assistant entity category.
         binary_sensor: false  # Optional: whether to expose the sensor as a binary sensor in Home Assistant
         availability_mode: any  # Optional: Valid entries are all, any, latest and online. (default: all)
+
+  - host: 192.168.0.3
+    name: Raspberry Pi 2
+    version: 2c
+    community: public  # Optional: SNMP community for reading (default: public)
+    write_community: private  # Optional: SNMP community for writing switches in v1/v2c (default: community)
+    sensors:
+      - oid: 1.3.6.1.2.1.25.1.1.0
+        name: Raspberry Pi 2 Uptime
+        unit_of_measurement: days
+        transform: "Math.floor(value / 6000 / 60 / 24)"
+        icon: mdi:calendar-clock
+
+      - oid: 1.3.6.1.4.1.2021.11.11.0
+        name: Raspberry Pi 2 CPU
+        unit_of_measurement: "%"
+        transform: "100 - value"
+        icon: mdi:cpu-64-bit
     switches:
       - oid: 1.3.6.1.2.1.105.1.1.1.3.1.1  # Required: SNMP oid for state (and write if set_oid is omitted)
         set_oid: 1.3.6.1.2.1.105.1.1.1.3.1.1  # Optional: separate SNMP oid for write (SNMP SET)
@@ -85,22 +101,6 @@ targets:
         device_class: switch  # Optional: set the Home Assistant device class
         entity_category: config  # Optional: set the Home Assistant entity category
         availability_mode: any  # Optional: Valid entries are all, any, latest and online (default: all)
-
-  - host: 192.168.0.3
-    name: Raspberry Pi 2
-    version: 2c
-    sensors:
-      - oid: 1.3.6.1.2.1.25.1.1.0
-        name: Raspberry Pi 2 Uptime
-        unit_of_measurement: days
-        transform: "Math.floor(value / 6000 / 60 / 24)"
-        icon: mdi:calendar-clock
-
-      - oid: 1.3.6.1.4.1.2021.11.11.0
-        name: Raspberry Pi 2 CPU
-        unit_of_measurement: "%"
-        transform: "100 - value"
-        icon: mdi:cpu-64-bit
 ```
 
 ## Running the app
