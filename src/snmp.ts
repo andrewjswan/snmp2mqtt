@@ -1,6 +1,12 @@
 import * as snmp from "net-snmp"
 
-import { TargetConfig, VersionConfig } from "./types"
+import {
+  SensorConfig,
+  SnmpValueType,
+  SwitchConfig,
+  TargetConfig,
+  VersionConfig,
+} from "./types"
 import { EventEmitter } from "events"
 import { Logger } from "./log"
 import { toBigIntBE } from "bigint-buffer"
@@ -21,7 +27,8 @@ export declare interface Target {
   on(
     event: "response",
     listener: (
-      values: Array<string | number | bigint>,
+      sensorValues: Array<string | number | bigint | Error>,
+      switchValues: Array<string | number | bigint | Error>,
       target: TargetConfig,
     ) => void,
   ): this
@@ -29,6 +36,7 @@ export declare interface Target {
 
 export class Target extends EventEmitter {
   private session: any
+  private writeSession: any
   private interval?: NodeJS.Timer
   private ending: boolean = false
 
@@ -56,12 +64,24 @@ export class Target extends EventEmitter {
   public end() {
     this.ending = true
 
-    return new Promise<void>((res) => {
-      this.session.on("close", () => {
-        res()
+    const closeSession = (sess: any) =>
+      new Promise<void>((res) => {
+        if (!sess) {
+          res()
+          return
+        }
+        sess.on("close", () => {
+          res()
+        })
+        sess.close()
       })
-      this.session.close()
-    })
+
+    return Promise.all([
+      closeSession(this.session),
+      this.writeSession !== this.session
+        ? closeSession(this.writeSession)
+        : Promise.resolve(),
+    ]).then(() => {})
   }
 
   private getScanInterval() {
@@ -107,9 +127,23 @@ export class Target extends EventEmitter {
       }
 
       this.session = snmp.createV3Session(this.options.host, user, options)
+      this.writeSession = this.session
     } else {
       const community = this.options.community ?? "public"
       this.session = snmp.createSession(this.options.host, community, options)
+
+      if (
+        this.options.write_community &&
+        this.options.write_community !== community
+      ) {
+        this.writeSession = snmp.createSession(
+          this.options.host,
+          this.options.write_community,
+          options,
+        )
+      } else {
+        this.writeSession = this.session
+      }
     }
 
     this.session.on("close", () => {
@@ -134,57 +168,138 @@ export class Target extends EventEmitter {
     }
   }
 
-  private fetch() {
-    const oids = this.options.sensors.map((sensor) => sensor.oid)
+  private parseVarbind(
+    result: any,
+    item: SensorConfig | SwitchConfig,
+  ): string | number | bigint | Error {
+    if (snmp.isVarbindError(result)) {
+      return new Error(snmp.varbindError(result))
+    }
+
+    let { value, type } = result as {
+      value: string | number | Buffer | bigint
+      type: any
+    }
+
+    switch (type) {
+      case snmp.ObjectType.Counter64:
+        value = toBigIntBE(value as Buffer)
+        break
+      case snmp.ObjectType.OctetString:
+        value = value.toString()
+        break
+    }
+
+    if (item.transform) {
+      value = eval(item.transform)
+    }
+
+    return value
+  }
+
+  public set(sw: SwitchConfig, rawValue: string): Promise<void> {
+    const targetOid = sw.set_oid ?? sw.oid
+    const objectType = this.resolveObjectType(sw.value_type)
+    const parsedValue = this.formatSetValue(sw.value_type, rawValue)
 
     this.log.debug(
-      `Fetching ${oids.length} sensors from ${this.options.host}...`,
+      `Setting ${targetOid} (${sw.value_type}) to ${parsedValue} on ${this.options.host}...`,
+    )
+
+    return new Promise((resolve, reject) => {
+      this.writeSession.set(
+        [
+          {
+            oid: targetOid,
+            type: objectType,
+            value: parsedValue,
+          },
+        ],
+        (error: Error | null) => {
+          if (error) {
+            reject(error)
+            return
+          }
+
+          this.fetch()
+          resolve()
+        },
+      )
+    })
+  }
+
+  private resolveObjectType(valueType: SnmpValueType) {
+    switch (valueType) {
+      case "OctetString":
+        return snmp.ObjectType.OctetString
+      case "Gauge32":
+        return snmp.ObjectType.Gauge32
+      case "Counter32":
+        return snmp.ObjectType.Counter32
+      case "Timeticks":
+        return snmp.ObjectType.Timeticks
+      case "IpAddress":
+        return snmp.ObjectType.IpAddress
+      case "OID":
+        return snmp.ObjectType.OID
+      case "Integer":
+      default:
+        return snmp.ObjectType.Integer
+    }
+  }
+
+  private formatSetValue(
+    valueType: SnmpValueType,
+    rawValue: string,
+  ): string | number {
+    if (
+      valueType === "Integer" ||
+      valueType === "Gauge32" ||
+      valueType === "Counter32" ||
+      valueType === "Timeticks"
+    ) {
+      const num = Number(rawValue)
+      if (Number.isNaN(num)) {
+        throw new Error(
+          `Invalid numeric value "${rawValue}" for SNMP type ${valueType}`,
+        )
+      }
+      return num
+    }
+
+    return rawValue
+  }
+
+  private fetch() {
+    const sensorOids = this.options.sensors.map((sensor) => sensor.oid)
+    const switchOids = this.options.switches.map((sw) => sw.oid)
+    const oids = [...sensorOids, ...switchOids]
+
+    if (oids.length === 0) {
+      return
+    }
+
+    this.log.debug(
+      `Fetching ${sensorOids.length} sensors and ${switchOids.length} switches from ${this.options.host}...`,
     )
 
     this.session.get(
       oids,
       (error: Error, varbinds: Array<{ value: string | number }>) => {
         if (error) {
-          const errors = []
+          const sensorErrors = sensorOids.map(() => error)
+          const switchErrors = switchOids.map(() => error)
 
-          for (let i = 0; i < oids.length; i++) {
-            errors.push(error)
-          }
-
-          this.emit("response", errors, this.options)
+          this.emit("response", sensorErrors, switchErrors, this.options)
         } else {
-          const values = []
+          const sensorValues = this.options.sensors.map((sensor, idx) =>
+            this.parseVarbind(varbinds[idx], sensor),
+          )
+          const switchValues = this.options.switches.map((sw, idx) =>
+            this.parseVarbind(varbinds[sensorOids.length + idx], sw),
+          )
 
-          for (const i in this.options.sensors) {
-            const sensor = this.options.sensors[i]
-            const result = varbinds[i]
-
-            if (snmp.isVarbindError(result)) {
-              values.push(new Error(snmp.varbindError(result)))
-            } else {
-              let { value, type } = result as {
-                value: string | number | Buffer | bigint
-                type: any
-              }
-
-              switch (type) {
-                case snmp.ObjectType.Counter64:
-                  value = toBigIntBE(value as Buffer)
-                  break
-                case snmp.ObjectType.OctetString:
-                  value = value.toString()
-                  break
-              }
-
-              if (sensor.transform) {
-                value = eval(sensor.transform)
-              }
-
-              values.push(value)
-            }
-          }
-
-          this.emit("response", values, this.options)
+          this.emit("response", sensorValues, switchValues, this.options)
         }
       },
     )
