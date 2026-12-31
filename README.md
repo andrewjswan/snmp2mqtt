@@ -14,7 +14,7 @@ Expose SNMP sensors to MQTT with Home Assistant support.
 
 ## Architecture
 
-![Supports amd64 Architecture][amd64-shield] ![Supports armv6 Architecture][armv6-shield] ![Supports armv7 Architecture][armv7-shield] ![Supports armv8 Architecture][armv8-shield] ![Supports arm64 Architecture][arm64-shield]
+![Supports amd64 Architecture][amd64-shield] ![Supports arm64 Architecture][arm64-shield] ![Supports armv6 Architecture][armv6-shield] ![Supports armv7 Architecture][armv7-shield] ![Supports armv8 Architecture][armv8-shield]
 
 ## config.yml
 
